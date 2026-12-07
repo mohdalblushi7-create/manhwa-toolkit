@@ -1,23 +1,3 @@
-=====REPLACE: tool/prepare_platforms.sh=====
-    if grep -q "proguard-android.txt" "$f"; then
-      sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" "$f"
-      echo "patched $f"
-    fi
-  done || true
-=====WITH=====
-    if grep -q "proguard-android.txt" "$f"; then
-      sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" "$f"
-      echo "patched proguard in $f"
-    fi
-    # Some plugins still compile against an old SDK while their own
-    # dependencies require 36+; raise their compileSdk.
-    if grep -Eq "compileSdk(Version)?[[:space:]]*=?[[:space:]]*(2[0-9]|3[0-5])([^0-9]|$)" "$f"; then
-      sed -i -E "s/(compileSdk(Version)?[[:space:]]*=?[[:space:]]*)(2[0-9]|3[0-5])([^0-9]|$)/\136\4/" "$f"
-      echo "patched compileSdk in $f"
-    fi
-  done || true
-=====END=====
-=====FILE: test/app_smoke_test.dart=====
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -87,4 +67,3 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 }
-=====END=====

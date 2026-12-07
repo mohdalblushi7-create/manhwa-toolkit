@@ -30,7 +30,13 @@ if [ "$PLAT" = "android" ]; then
   find "$PUB/hosted" -path '*/android/build.gradle*' -type f 2>/dev/null | while read -r f; do
     if grep -q "proguard-android.txt" "$f"; then
       sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" "$f"
-      echo "patched $f"
+      echo "patched proguard in $f"
+    fi
+    # Some plugins still compile against an old SDK while their own
+    # dependencies require 36+; raise their compileSdk.
+    if grep -Eq "compileSdk(Version)?[[:space:]]*=?[[:space:]]*(2[0-9]|3[0-5])([^0-9]|$)" "$f"; then
+      sed -i -E "s/(compileSdk(Version)?[[:space:]]*=?[[:space:]]*)(2[0-9]|3[0-5])([^0-9]|$)/\136\4/" "$f"
+      echo "patched compileSdk in $f"
     fi
   done || true
 fi
