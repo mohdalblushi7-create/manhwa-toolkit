@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Generates the Android/Windows platform folders (not kept in git) and
+# applies the app's settings to them. Used by CI and by tool/build.sh.
+set -euo pipefail
+PLAT="$1"
+if [ ! -d "$PLAT" ]; then
+  flutter create --project-name manhwa_toolkit --org com.manhwatoolkit --platforms="$PLAT" .
+fi
+rm -f test/widget_test.dart
+
+if [ "$PLAT" = "android" ]; then
+  M=android/app/src/main/AndroidManifest.xml
+  if ! grep -q 'android.permission.INTERNET' "$M"; then
+    sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$M"
+  fi
+  if ! grep -q 'usesCleartextTraffic' "$M"; then
+    # needed to reach Ollama on a home PC over http://192.168.x.x
+    sed -i 's#<application#<application android:usesCleartextTraffic="true"#' "$M"
+  fi
+  sed -i 's#android:label="manhwa_toolkit"#android:label="Manhwa Toolkit"#' "$M"
+  for G in android/app/build.gradle.kts android/app/build.gradle; do
+    if [ -f "$G" ]; then
+      sed -i -E 's/minSdk *= *flutter\.minSdkVersion/minSdk = 24/; s/minSdkVersion +flutter\.minSdkVersion/minSdkVersion 24/' "$G"
+    fi
+  done
+fi
+
+if [ "$PLAT" = "windows" ]; then
+  R=windows/runner/main.cpp
+  if [ -f "$R" ]; then
+    sed -i 's/L"manhwa_toolkit"/L"Manhwa Toolkit"/' "$R"
+  fi
+fi
+echo "prepared $PLAT"
