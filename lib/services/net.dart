@@ -97,15 +97,16 @@ class PoliteFetcher {
     final key = '${u.scheme}://${u.host}${u.hasPort ? ':${u.port}' : ''}';
     var r = _robots[key];
     if (r == null) {
-      r = _Robots.allowAll();
+      var parsed = _Robots.allowAll();
       try {
         final client = cancel.newClient();
         final res = await client
             .get(Uri.parse('$key/robots.txt'), headers: {'User-Agent': kUserAgent})
             .timeout(const Duration(seconds: 10));
-        if (res.statusCode == 200) r = _Robots.parse(res.body);
+        if (res.statusCode == 200) parsed = _Robots.parse(res.body);
       } catch (_) {}
-      _robots[key] = r;
+      _robots[key] = parsed;
+      r = parsed;
     }
     return r.allows(u.path.isEmpty ? '/' : u.path);
   }

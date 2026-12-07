@@ -1,7 +1,7 @@
 /// Manhwa Toolkit entry point.
 library;
 
-import 'dart:ui' show PlatformDispatcher;
+import 'dart:ui' show AppExitResponse, PlatformDispatcher;
 
 import 'package:flutter/material.dart';
 
