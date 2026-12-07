@@ -1,0 +1,144 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unpack:
+    # Code is uploaded as one text bundle (bundle.txt with =====FILE: path===== blocks).
+    # This job expands it into the repo and commits the real source files.
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: commit
+        run: |
+          if [ -f bundle.txt ]; then
+            python3 - <<'PY'
+          import re, os, sys
+          data = open('bundle.txt', encoding='utf-8').read().replace('\r\n', '\n')
+          for m in re.finditer(r'^=====DELETE: (.+?)=====$', data, re.M):
+              p = m.group(1).strip()
+              if os.path.isfile(p): os.remove(p)
+          n = 0
+          for m in re.finditer(r'^=====FILE: (.+?)=====\n(.*?)\n=====END=====$', data, re.M | re.S):
+              p = m.group(1).strip()
+              assert not p.startswith(('/', '.github')) and '..' not in p, p
+              os.makedirs(os.path.dirname(p) or '.', exist_ok=True)
+              with open(p, 'w', encoding='utf-8', newline='\n') as f:
+                  f.write(m.group(2) + '\n')
+              n += 1
+              print('wrote', p)
+          print(n, 'files')
+          PY
+            git rm -q bundle.txt
+            git config user.name "manhwa-toolkit-ci"
+            git config user.email "actions@users.noreply.github.com"
+            git add -A
+            git commit -q -m "Unpack code bundle" || echo "nothing to commit"
+            git push -q
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: unpack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.unpack.outputs.sha }}
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Unit tests
+        run: flutter test --reporter expanded
+
+  android:
+    needs: unpack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.unpack.outputs.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: bash tool/prepare_platforms.sh android
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - run: cp build/app/outputs/flutter-apk/app-release.apk ManhwaToolkit.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: ManhwaToolkit.apk
+
+  windows:
+    needs: unpack
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.unpack.outputs.sha }}
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: bash tool/prepare_platforms.sh windows
+        shell: bash
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath ManhwaToolkit-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: ManhwaToolkit-Windows.zip
+
+  release:
+    needs: [unpack, test, android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.unpack.outputs.sha }}
+      - id: gate
+        # Only publish a Release when the repo contains RELEASE_READY.
+        run: if [ -f RELEASE_READY ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "go=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/download-artifact@v4
+        if: steps.gate.outputs.go == 'true'
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        if: steps.gate.outputs.go == 'true'
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Manhwa Toolkit 1.0.${{ github.run_number }}
+          target_commitish: ${{ needs.unpack.outputs.sha }}
+          body: |
+            Android: install ManhwaToolkit.apk (allow "install unknown apps" for your browser/files app).
+            Windows: unzip ManhwaToolkit-Windows.zip and double-click manhwa_toolkit.exe.
+          files: |
+            dist/ManhwaToolkit.apk
+            dist/ManhwaToolkit-Windows.zip
