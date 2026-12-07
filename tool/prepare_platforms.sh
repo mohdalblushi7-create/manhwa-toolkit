@@ -23,12 +23,29 @@ if [ "$PLAT" = "android" ]; then
       sed -i -E 's/minSdk *= *flutter\.minSdkVersion/minSdk = 24/; s/minSdkVersion +flutter\.minSdkVersion/minSdkVersion 24/' "$G"
     fi
   done
+  # Newer Android Gradle Plugin versions reject the old default ProGuard file
+  # that some plugins still reference; switch them to the optimize variant.
+  flutter pub get
+  PUB="${PUB_CACHE:-$HOME/.pub-cache}"
+  find "$PUB/hosted" -path '*/android/build.gradle*' -type f 2>/dev/null | while read -r f; do
+    if grep -q "proguard-android.txt" "$f"; then
+      sed -i "s/proguard-android.txt/proguard-android-optimize.txt/g" "$f"
+      echo "patched $f"
+    fi
+  done || true
 fi
 
 if [ "$PLAT" = "windows" ]; then
   R=windows/runner/main.cpp
   if [ -f "$R" ]; then
     sed -i 's/L"manhwa_toolkit"/L"Manhwa Toolkit"/' "$R"
+  fi
+  C=windows/CMakeLists.txt
+  if [ -f "$C" ] && ! grep -q "_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS" "$C"; then
+    # The web view plugin still uses <experimental/coroutine>, which new
+    # Visual Studio versions reject unless this is defined.
+    sed -i '0,/^project(.*$/s//&\nadd_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)/' "$C"
+    grep -n "_SILENCE_EXPERIMENTAL" "$C" || echo "WARNING: could not patch $C"
   fi
 fi
 echo "prepared $PLAT"

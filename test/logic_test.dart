@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide FinderResult;
 import 'package:manhwa_toolkit/core/exclusion.dart';
 import 'package:manhwa_toolkit/core/filter.dart';
 import 'package:manhwa_toolkit/core/finder_models.dart';

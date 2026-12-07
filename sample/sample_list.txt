@@ -1,0 +1,13 @@
+// Sample list for Manhwa Toolkit. One manhwa per line: Title: chapters (tags)
+mook-hyang dark lady: 16, 17, 22-25, 55 (gold), 60-62 (final arc)
+Solo Leveling: 1-3, 45 (gold, fight), 110 (finale), S2 (extra)
+Re:Zero: Starting Life in Another World: 5, 12.5 (bonus), 20
+나 혼자만 레벨업: 46화, 47 (gold)
+転生したらスライムだった件: 第12話, 13
+Omniscient Reader: 1, 2, 50-52 (gold), Extra 3 (special)
+The Breaker: New Waves: 100 (fight), 25–22
+Tower of God: 1-10, 78 (gold) (re-read)
+Lout of Count's Family: 33 (comedy), 34 (comedy, gold)
+Doom Breaker: 7 (fight)
+this line has no colon and will be reported as a problem
+Empty Series:
