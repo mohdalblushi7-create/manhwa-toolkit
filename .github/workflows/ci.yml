@@ -14,7 +14,8 @@ concurrency:
 
 jobs:
   unpack:
-    # Code is uploaded as one text bundle (bundle.txt with =====FILE: path===== blocks).
+    # Code is uploaded as one text bundle (bundle.txt with =====FILE: path=====,
+    # =====REPLACE: path===== and =====DELETE: path===== blocks).
     # This job expands it into the repo and commits the real source files.
     runs-on: ubuntu-latest
     outputs:
@@ -40,6 +41,15 @@ jobs:
               n += 1
               print('wrote', p)
           print(n, 'files')
+          for m in re.finditer(r'^=====REPLACE: (.+?)=====\n(.*?)\n=====WITH=====\n(.*?)\n=====END=====$', data, re.M | re.S):
+              p = m.group(1).strip()
+              old, new = m.group(2), m.group(3)
+              src = open(p, encoding='utf-8').read()
+              if src.count(old) != 1:
+                  sys.exit('REPLACE failed in %s: found %d matches' % (p, src.count(old)))
+              with open(p, 'w', encoding='utf-8', newline='\n') as f:
+                  f.write(src.replace(old, new))
+              print('patched', p)
           PY
             git rm -q bundle.txt
             git config user.name "manhwa-toolkit-ci"
